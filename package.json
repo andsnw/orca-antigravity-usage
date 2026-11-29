@@ -1,0 +1,11 @@
+{
+  "name": "orca-antigravity-usage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Antigravity (agy) quota meter for Orca's status bar",
+  "scripts": {
+    "test": "node --test",
+    "validate": "orca plugin validate ."
+  }
+}

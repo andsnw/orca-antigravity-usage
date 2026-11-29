@@ -1,0 +1,54 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "antigravity-usage",
+  "name": "Antigravity Usage",
+  "version": "0.1.0",
+  "description": "Status-bar quota meter for Google Antigravity (agy): 5-hour and weekly windows, reset countdowns, and a refresh command.",
+  "license": "MIT",
+  "author": {
+    "name": "fbqweasd",
+    "url": "https://github.com/fbqweasd"
+  },
+  "repository": "https://github.com/fbqweasd/orca-antigravity-usage",
+  "homepage": "https://github.com/fbqweasd/orca-antigravity-usage",
+  "engines": { "orca": ">=1.4.280" },
+  "execution": "trusted-worker",
+  "main": "src/main.mjs",
+  "pluginApi": 1,
+  "capabilities": [{ "kind": "settings:own" }],
+  "contributes": {
+    "commands": [
+      { "id": "antigravityUsage.refresh", "title": "Antigravity: Refresh usage" },
+      { "id": "antigravityUsage.details", "title": "Antigravity: Show quota details" }
+    ],
+    "statusBarItems": [
+      {
+        "id": "quota",
+        "text": "AG ...",
+        "icon": "gauge",
+        "tone": "neutral",
+        "tooltip": "Antigravity quota",
+        "command": "antigravityUsage.details"
+      }
+    ],
+    "settings": [
+      {
+        "key": "agyPath",
+        "title": "agy executable",
+        "description": "Path or command name for the Antigravity CLI. Defaults to `agy` on PATH.",
+        "type": "string",
+        "default": "agy"
+      },
+      {
+        "key": "refreshMinutes",
+        "title": "Refresh interval (minutes)",
+        "description": "How often to run `agy -p /usage`. Each read counts as an agy run and may be rate-limited.",
+        "type": "integer",
+        "default": 15,
+        "minimum": 5,
+        "maximum": 240
+      }
+    ]
+  }
+}
