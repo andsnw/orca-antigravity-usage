@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  clampTooltip,
   describeUsage,
   parseErrorStdout,
   parseUsageStdout,
@@ -102,6 +103,27 @@ test('describes each bucket with reset countdown', () => {
   assert.match(text, /Third party · Claude 5h: 80% used/)
   assert.match(text, /Google AI Pro/)
   assert.doesNotMatch(text, /Disabled/)
+})
+
+test('clamps the tooltip to Orca\'s 256 character limit', () => {
+  const buckets = Array.from({ length: 20 }, (_, index) => ({
+    id: `b${index}`,
+    group: 'Group',
+    name: `Group · model-${index}`,
+    windowName: `model-${index}`,
+    windowMinutes: 300,
+    usedPercent: 50,
+    resetsAt: Date.now() + 3_600_000
+  }))
+  const text = describeUsage({ buckets, description: 'Google AI Pro' }, Date.now())
+  assert.ok(text.length > 256)
+  const clamped = clampTooltip(text)
+  assert.ok(clamped.length <= 256, `tooltip was ${clamped.length} characters`)
+  assert.ok(clamped.endsWith('…'))
+  assert.match(clamped, /Group · model-0: 50% used/)
+
+  const short = 'Antigravity usage'
+  assert.equal(clampTooltip(short), short)
 })
 
 test('empty reading has no window chip', () => {

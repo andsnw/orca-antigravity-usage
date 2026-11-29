@@ -134,6 +134,18 @@ export function statusTone(reading) {
   return 'neutral'
 }
 
+/** Orca's statusBar.update rejects tooltips longer than this. */
+export const MAX_TOOLTIP_LENGTH = 256
+
+/** Hover text must fit Orca's limit; cut at a line boundary and mark the cut. */
+export function clampTooltip(text) {
+  if (text.length <= MAX_TOOLTIP_LENGTH) return text
+  const cut = text.slice(0, MAX_TOOLTIP_LENGTH - 1)
+  const lastNewline = cut.lastIndexOf('\n')
+  const body = lastNewline > MAX_TOOLTIP_LENGTH / 2 ? cut.slice(0, lastNewline) : cut
+  return `${body.trimEnd()}…`
+}
+
 /** Hover text and the details command output. */
 export function describeUsage(reading, updatedAt) {
   if (!reading) return 'Antigravity usage unavailable'

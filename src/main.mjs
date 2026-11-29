@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import {
+  clampTooltip,
   describeUsage,
   parseErrorStdout,
   parseUsageStdout,
@@ -155,9 +156,11 @@ async function updateStatusBar() {
   const text = lastReading ? statusText(lastReading) : 'AG —'
   const tone = lastReading ? statusTone(lastReading) : 'warning'
   const updated = lastUpdatedAt ? new Date(lastUpdatedAt).toLocaleTimeString() : ''
-  const tooltip = lastReading
-    ? `${describeUsage(lastReading, lastUpdatedAt)}${lastError ? `\nLast refresh failed: ${lastError}` : ''}`
-    : `Antigravity usage: ${lastError ?? 'not read yet'}`
+  const tooltip = clampTooltip(
+    lastReading
+      ? `${describeUsage(lastReading, lastUpdatedAt)}${lastError ? `\nLast refresh failed: ${lastError}` : ''}`
+      : `Antigravity usage: ${lastError ?? 'not read yet'}`
+  )
   try {
     await orcaRef.host.call('statusBar.update', { id: ITEM_ID, text, tone, tooltip })
   } catch (error) {
