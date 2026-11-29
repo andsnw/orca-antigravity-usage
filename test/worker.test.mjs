@@ -7,9 +7,11 @@ import assert from 'node:assert/strict'
 function createStubOrca() {
   const calls = []
   const handlers = new Map()
+  const panelHandlers = new Map()
   return {
     calls,
     handlers,
+    panelHandlers,
     api: { major: 1, minor: 10 },
     settings: {
       get: async () => ({ agyPath: 'definitely-not-agy-xyz', refreshMinutes: 5 }),
@@ -18,6 +20,12 @@ function createStubOrca() {
     commands: {
       register: (id, handler) => {
         handlers.set(id, handler)
+        return { dispose() {} }
+      }
+    },
+    panels: {
+      handle: (name, handler) => {
+        panelHandlers.set(name, handler)
         return { dispose() {} }
       }
     },
@@ -44,6 +52,7 @@ test('activation reports an unstartable agy through the status bar', async (t) =
   }
 
   assert.equal(orca.handlers.size, 2)
+  assert.ok(orca.panelHandlers.has('usage.snapshot'))
   const update = orca.calls.find((call) => call.method === 'statusBar.update')
   assert.ok(update, 'statusBar.update was not called')
   assert.equal(update.params.id, 'quota')
@@ -56,4 +65,9 @@ test('activation reports an unstartable agy through the status bar', async (t) =
 
   const refresh = await orca.handlers.get('antigravityUsage.refresh')()
   assert.match(refresh, /failed/i)
+
+  const snapshot = await orca.panelHandlers.get('usage.snapshot')({})
+  assert.equal(snapshot.reading, null)
+  assert.equal(snapshot.refreshMinutes, 5)
+  assert.match(snapshot.error, /could not start agy|ENOENT/i)
 })

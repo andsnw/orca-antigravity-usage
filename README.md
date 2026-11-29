@@ -6,14 +6,13 @@ A status-bar quota meter for **Google Antigravity (`agy`)** inside [Orca](https:
 AG 62%          ← most constrained window, at a glance
 ```
 
-Click it for every window, its used percentage and reset countdown:
+Click it for a one-line summary of every window. The **Antigravity Usage** panel (gauge icon in
+the right sidebar) draws a bar per window, with reset countdowns:
 
 ```
-Gemini · 5h limit: 38% used (resets in 1h 30m)
-7d: 10% used (resets in 72h)
-Third party · Claude 5h: 80% used
-Google AI Pro
-Updated 11:07:42
+AG 62%          ← most constrained window, at a glance
+
+Gemini 5h: 32% · Gemini 7d: 98% · Claude and GPT 5h: 0% · Claude and GPT 7d: 0%
 ```
 
 Orca shipped an Antigravity meter until **v1.4.280**, when it removed the feature on purpose
@@ -33,8 +32,9 @@ a user plugin, with the same command and parsing rules the built-in meter used.
 
 - Status-bar chip showing the **worst** (most constrained) quota window, `AG 62%`.
 - Tone changes at 80% (`warning`) and 95% (`danger`).
-- Click the chip for every window: 5-hour, weekly, third-party pools, unknown windows, and
-  reset countdowns.
+- Click the chip for a one-line summary: every window's used percentage plus the update time.
+- **Antigravity Usage** panel: one progress bar per window (Gemini and Claude/GPT, 5-hour and
+  weekly), used percentage, live reset countdown, a refresh button and the auto-refresh interval.
 - Command palette entries: **Antigravity: Refresh usage**, **Antigravity: Show quota details**.
 - Configurable `agy` path and refresh interval from **Settings → Plugins**.
 - Reads agy's JSON envelope and tolerates log lines around it.
@@ -90,8 +90,8 @@ orca plugin dev watch .
 orca plugin list
 ```
 
-You should see `fbqweasd.antigravity-usage` with one status-bar item and two commands. If plugins
-are turned off globally, run `orca plugin system on`.
+You should see `fbqweasd.antigravity-usage` with one status-bar item, one sidebar panel and two
+commands. If plugins are turned off globally, run `orca plugin system on`.
 
 ## Settings
 
@@ -107,7 +107,7 @@ Changing a setting restarts the timer and refreshes once.
 ## How it works
 
 Orca's plugin API has no way to add a provider to its built-in usage popup. Instead, this plugin
-contributes its own status-bar item and runs:
+contributes its own status-bar item and a components panel, and runs:
 
 ```sh
 agy -p /usage --output-format json --print-timeout 20s
@@ -183,15 +183,16 @@ For a development folder: `orca plugin dev unload <folder>`.
 No dependencies, no build step.
 
 ```
-orca-plugin.json      manifest (trusted-worker, status bar item, commands, settings)
-src/main.mjs          worker: spawn agy, poll, update the status bar
+orca-plugin.json      manifest (trusted-worker, status bar item, panel, commands, settings)
+src/main.mjs          worker: spawn agy, poll, update the status bar, answer the panel
+src/panel.tsx         sidebar panel: one progress bar per quota window
 src/parse.mjs         JSON envelope parsing and display formatting
 test/parse.test.mjs   parser fixtures, no agy needed
 test/worker.test.mjs  worker activation against a stub host, no agy needed
 ```
 
 ```sh
-node --test                              # 7 tests, no agy runs
+node --test                              # 8 tests, no agy runs
 orca plugin validate .                   # manifest validation
 orca plugin dev watch .                  # load the folder into Orca and stream logs
 orca plugin dev load . --json            # inspect the approval fingerprint
@@ -208,8 +209,9 @@ MIT — see [LICENSE](LICENSE).
 ## 한국어 안내
 
 Orca 1.4.280에서 제거된 Antigravity(agy) 사용량 표시를 개인 플러그인으로 되살립니다.
-상태바에 `AG 62%` 칩을 표시하고, 클릭하면 5시간/주간 윈도우별 사용률과 리셋까지 남은 시간을
-보여줍니다.
+상태바에 `AG 62%` 칩을 표시하고, 클릭하면 4개 윈도우 사용률이 한 줄로 요약됩니다.
+오른쪽 사이드바의 **Antigravity Usage** 패널(게이지 아이콘)은 윈도우별 막대 그래프와
+리셋까지 남은 시간을 보여줍니다.
 
 ```sh
 orca plugin install fbqweasd/orca-antigravity-usage
@@ -221,4 +223,4 @@ orca plugin install fbqweasd/orca-antigravity-usage
 - **위험**: Orca가 이 기능을 삭제한 이유와 동일하게, Google은 ACP 외 연동을 지원하지 않으며
   헤드리스 `agy -p` 사용이 계정 플래그로 이어질 수 있다는 보고가 있습니다. 설치·실행 여부는
   본인 판단과 책임입니다.
-- Orca 기본 usage 팝업에는 넣을 수 없고, 별도 상태바 칩으로만 표시됩니다.
+- Orca 기본 usage 팝업에는 넣을 수 없어, 자체 상태바 칩과 사이드바 패널로 표시합니다.

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   clampTooltip,
-  describeUsage,
+  describeSummary,
   parseErrorStdout,
   parseUsageStdout,
   statusText,
@@ -95,14 +95,14 @@ test('reads the error envelope', () => {
   assert.equal(parseErrorStdout('ok'), null)
 })
 
-test('describes each bucket with reset countdown', () => {
+test('summarises every bucket on one line', () => {
   const reading = parseUsageStdout(JSON.stringify(ENVELOPE))
-  const text = describeUsage(reading, 0)
-  assert.match(text, /Gemini · 5h limit: 38% used \(resets in 1h 30m\)/)
-  assert.match(text, /7d: 10% used \(resets in 72h\)/)
-  assert.match(text, /Third party · Claude 5h: 80% used/)
-  assert.match(text, /Google AI Pro/)
-  assert.doesNotMatch(text, /Disabled/)
+  const text = describeSummary(reading, 0)
+  assert.equal(
+    text,
+    'Gemini 5h: 38% · Gemini 7d: 10% · Third party 5h: 80% · Unknown window Daily: 50%'
+  )
+  assert.doesNotMatch(text, /Disabled|\n/)
 })
 
 test('clamps the tooltip to Orca\'s 256 character limit', () => {
@@ -115,12 +115,12 @@ test('clamps the tooltip to Orca\'s 256 character limit', () => {
     usedPercent: 50,
     resetsAt: Date.now() + 3_600_000
   }))
-  const text = describeUsage({ buckets, description: 'Google AI Pro' }, Date.now())
+  const text = describeSummary({ buckets, description: 'Google AI Pro' }, Date.now())
   assert.ok(text.length > 256)
   const clamped = clampTooltip(text)
   assert.ok(clamped.length <= 256, `tooltip was ${clamped.length} characters`)
   assert.ok(clamped.endsWith('…'))
-  assert.match(clamped, /Group · model-0: 50% used/)
+  assert.match(clamped, /Group 5h: 50%/)
 
   const short = 'Antigravity usage'
   assert.equal(clampTooltip(short), short)

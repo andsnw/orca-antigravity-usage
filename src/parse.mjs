@@ -107,17 +107,22 @@ export function worstBucket(reading) {
 function windowLabel(bucket) {
   if (bucket.windowMinutes === SESSION_WINDOW_MINUTES) return '5h'
   if (bucket.windowMinutes === WEEKLY_WINDOW_MINUTES) return '7d'
-  return bucket.name
+  return bucket.windowName ?? ''
 }
 
-function formatReset(resetsAt) {
-  if (!resetsAt) return ''
-  const minutes = Math.round((resetsAt - Date.now()) / 60_000)
-  if (minutes <= 0) return 'resets now'
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  const inText = hours > 0 ? `${hours}h${rest > 0 ? ` ${rest}m` : ''}` : `${rest}m`
-  return `resets in ${inText}`
+/**
+ * One line for the status bar tooltip and the command toast, which renders no line breaks:
+ * "Gemini 5h: 69% · Gemini 7d: 2% · … · updated 11:52:10".
+ */
+export function describeSummary(reading, updatedAt) {
+  if (!reading || reading.buckets.length === 0) return 'Antigravity usage unavailable'
+  const parts = reading.buckets.map((bucket) => {
+    const label = windowLabel(bucket)
+    const group = bucket.group.replace(/\s+models?$/i, '')
+    return `${group}${label ? ` ${label}` : ''}: ${bucket.usedPercent}%`
+  })
+  if (updatedAt) parts.push(`updated ${new Date(updatedAt).toLocaleTimeString()}`)
+  return parts.join(' · ')
 }
 
 /** Status bar text: the worst window only, so the chip stays short. */
@@ -146,22 +151,3 @@ export function clampTooltip(text) {
   return `${body.trimEnd()}…`
 }
 
-/** Hover text and the details command output. */
-export function describeUsage(reading, updatedAt) {
-  if (!reading) return 'Antigravity usage unavailable'
-  const labels = reading.buckets.map(windowLabel)
-  const counts = new Map()
-  for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1)
-  const lines = []
-  reading.buckets.forEach((bucket, index) => {
-    const label =
-      counts.get(labels[index]) > 1
-        ? `${bucket.group} · ${bucket.windowName ?? bucket.name}`
-        : labels[index]
-    const reset = formatReset(bucket.resetsAt)
-    lines.push(`${label}: ${bucket.usedPercent}% used${reset ? ` (${reset})` : ''}`)
-  })
-  if (reading.description) lines.push(reading.description)
-  if (updatedAt) lines.push(`Updated ${new Date(updatedAt).toLocaleTimeString()}`)
-  return lines.join('\n')
-}

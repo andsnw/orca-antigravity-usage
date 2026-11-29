@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import {
   clampTooltip,
-  describeUsage,
+  describeSummary,
   parseErrorStdout,
   parseUsageStdout,
   statusText,
@@ -21,6 +21,7 @@ let inflight = null
 let lastReading = null
 let lastError = null
 let lastUpdatedAt = 0
+let refreshMinutes = 15
 
 export default async function activate(orca) {
   orcaRef = orca
@@ -34,12 +35,23 @@ export default async function activate(orca) {
 
   orca.commands.register('antigravityUsage.details', async () => {
     if (lastUpdatedAt === 0) await refresh()
-    const detail = describeUsage(lastReading, lastUpdatedAt)
+    const summary = describeSummary(lastReading, lastUpdatedAt)
     return lastReading && lastError
-      ? `${detail}\nLast refresh failed: ${lastError}`
+      ? `${summary} · last refresh failed: ${lastError}`
       : lastReading
-        ? detail
+        ? summary
         : `Antigravity usage unavailable: ${lastError ?? 'no reading yet'}`
+  })
+
+  // Open the "Antigravity Usage" panel for the four bars; the toast has one line only.
+  orca.panels.handle('usage.snapshot', async (input) => {
+    if (input && input.refresh === true) await refresh()
+    return {
+      reading: lastReading,
+      updatedAt: lastUpdatedAt,
+      error: lastError,
+      refreshMinutes
+    }
   })
 
   // Settings: read once, then follow edits in Settings → Plugins.
@@ -70,6 +82,7 @@ async function readSettings() {
 }
 
 function restartTimer(minutes) {
+  refreshMinutes = minutes
   clearInterval(timer)
   timer = setInterval(() => {
     void refresh()
@@ -158,7 +171,7 @@ async function updateStatusBar() {
   const updated = lastUpdatedAt ? new Date(lastUpdatedAt).toLocaleTimeString() : ''
   const tooltip = clampTooltip(
     lastReading
-      ? `${describeUsage(lastReading, lastUpdatedAt)}${lastError ? `\nLast refresh failed: ${lastError}` : ''}`
+      ? `${describeSummary(lastReading, lastUpdatedAt)}${lastError ? ` · last refresh failed: ${lastError}` : ''} · open the Antigravity Usage panel for the four bars`
       : `Antigravity usage: ${lastError ?? 'not read yet'}`
   )
   try {

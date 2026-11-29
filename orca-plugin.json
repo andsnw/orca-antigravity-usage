@@ -3,8 +3,8 @@
   "manifestVersion": 2,
   "id": "antigravity-usage",
   "name": "Antigravity Usage",
-  "version": "0.1.1",
-  "description": "Status-bar quota meter for Google Antigravity (agy): 5-hour and weekly windows, reset countdowns, and a refresh command.",
+  "version": "0.2.0",
+  "description": "Status-bar quota meter and usage panel for Google Antigravity (agy): 5-hour and weekly windows, reset countdowns, and a refresh command.",
   "license": "MIT",
   "author": {
     "name": "fbqweasd",
@@ -18,6 +18,15 @@
   "pluginApi": 1,
   "capabilities": [{ "kind": "settings:own" }],
   "contributes": {
+    "panels": [
+      {
+        "id": "quota",
+        "title": "Antigravity Usage",
+        "icon": "gauge",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
     "commands": [
       { "id": "antigravityUsage.refresh", "title": "Antigravity: Refresh usage" },
       { "id": "antigravityUsage.details", "title": "Antigravity: Show quota details" }
