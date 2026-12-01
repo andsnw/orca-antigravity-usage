@@ -155,7 +155,7 @@ async function updateStatusBar() {
   const updated = lastUpdatedAt ? new Date(lastUpdatedAt).toLocaleTimeString() : ''
   const tooltip = clampTooltip(
     lastReading
-      ? `${describeSummary(lastReading, lastUpdatedAt)}${lastError ? ` · last refresh failed: ${lastError}` : ''} · click to refresh, or open the Antigravity Usage panel`
+      ? `Remaining · ${describeSummary(lastReading, lastUpdatedAt)}${lastError ? ` · last refresh failed: ${lastError}` : ''} · click to refresh, or open the Antigravity Usage panel`
       : lastError
         ? `Antigravity usage: ${lastError} · click to retry`
         : 'Antigravity usage: not read yet · click to refresh'

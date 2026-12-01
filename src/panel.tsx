@@ -92,17 +92,17 @@ function groupsOf(buckets: readonly Bucket[]): { name: string; buckets: Bucket[]
 }
 
 function BucketRow({ bucket }: { bucket: Bucket }) {
-  const available = bucket.usedPercent === 0
+  const remaining = 100 - bucket.usedPercent
   const title = bucket.windowName ?? bucket.name
   return (
     <Stack gap="xs">
       <Row justify="between" align="center" gap="sm">
         <Text weight="medium">{title}</Text>
         <Badge tone={toneFor(bucket.usedPercent)}>
-          {available ? 'Quota available' : `${bucket.usedPercent}% used`}
+          {`${remaining}% left`}
         </Badge>
       </Row>
-      <Progress label={`${bucket.group} ${title}`} labelHidden value={bucket.usedPercent} />
+      <Progress label={`${bucket.group} ${title}`} labelHidden value={remaining} />
       <Text muted size="xs">
         {bucket.resetsAt && bucket.resetsAt > Date.now() ? (
           <>

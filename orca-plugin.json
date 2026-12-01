@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "antigravity-usage",
   "name": "Antigravity Usage",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Status-bar quota meter and usage panel for Google Antigravity (agy): 5-hour and weekly windows, reset countdowns, and a refresh command.",
   "license": "MIT",
   "author": {
@@ -37,7 +37,7 @@
         "text": "AG ...",
         "icon": "gauge",
         "tone": "neutral",
-        "tooltip": "Antigravity quota — click to refresh and open the panel",
+        "tooltip": "Antigravity quota remaining — click to refresh and open the panel",
         "command": "antigravityUsage.details"
       }
     ],

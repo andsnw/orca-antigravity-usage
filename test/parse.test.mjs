@@ -67,7 +67,7 @@ test('parses windows, skips disabled buckets, keeps unknown windows', () => {
     ]
   )
   assert.equal(worstBucket(reading).id, '3p-5h')
-  assert.equal(statusText(reading), 'AG 80%')
+  assert.equal(statusText(reading), 'AG 20%')
   assert.equal(statusTone(reading), 'warning')
 })
 
@@ -82,6 +82,7 @@ test('rounds remaining fraction to whole used percent, clamped', () => {
     })
   )
   assert.equal(reading.buckets[0].usedPercent, 100)
+  assert.equal(statusText(reading), 'AG 0%')
   assert.equal(statusTone(reading), 'danger')
 })
 
@@ -100,7 +101,7 @@ test('summarises every bucket on one line', () => {
   const text = describeSummary(reading, 0)
   assert.equal(
     text,
-    'Gemini 5h: 38% · Gemini 7d: 10% · Third party 5h: 80% · Unknown window Daily: 50%'
+    'Gemini 5h: 62% left · Gemini 7d: 90% left · Third party 5h: 20% left · Unknown window Daily: 50% left'
   )
   assert.doesNotMatch(text, /Disabled|\n/)
 })
@@ -120,7 +121,7 @@ test('clamps the tooltip to Orca\'s 256 character limit', () => {
   const clamped = clampTooltip(text)
   assert.ok(clamped.length <= 256, `tooltip was ${clamped.length} characters`)
   assert.ok(clamped.endsWith('…'))
-  assert.match(clamped, /Group 5h: 50%/)
+  assert.match(clamped, /Group 5h: 50% left/)
 
   const short = 'Antigravity usage'
   assert.equal(clampTooltip(short), short)

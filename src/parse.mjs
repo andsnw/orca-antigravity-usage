@@ -104,6 +104,11 @@ export function worstBucket(reading) {
   return worst
 }
 
+/** Share of the window still available; the chip and summary show this, like Orca's built-in meters. */
+export function remainingPercent(bucket) {
+  return 100 - bucket.usedPercent
+}
+
 function windowLabel(bucket) {
   if (bucket.windowMinutes === SESSION_WINDOW_MINUTES) return '5h'
   if (bucket.windowMinutes === WEEKLY_WINDOW_MINUTES) return '7d'
@@ -112,23 +117,23 @@ function windowLabel(bucket) {
 
 /**
  * One line for the status bar tooltip and the command toast, which renders no line breaks:
- * "Gemini 5h: 69% · Gemini 7d: 2% · … · updated 11:52:10".
+ * "Gemini 5h: 31% left · Gemini 7d: 98% left · … · updated 11:52:10".
  */
 export function describeSummary(reading, updatedAt) {
   if (!reading || reading.buckets.length === 0) return 'Antigravity usage unavailable'
   const parts = reading.buckets.map((bucket) => {
     const label = windowLabel(bucket)
     const group = bucket.group.replace(/\s+models?$/i, '')
-    return `${group}${label ? ` ${label}` : ''}: ${bucket.usedPercent}%`
+    return `${group}${label ? ` ${label}` : ''}: ${remainingPercent(bucket)}% left`
   })
   if (updatedAt) parts.push(`updated ${new Date(updatedAt).toLocaleTimeString()}`)
   return parts.join(' · ')
 }
 
-/** Status bar text: the worst window only, so the chip stays short. */
+/** Status bar text: remaining share of the worst window only, so the chip stays short. */
 export function statusText(reading) {
   const worst = worstBucket(reading)
-  return worst ? `AG ${worst.usedPercent}%` : 'AG ...'
+  return worst ? `AG ${remainingPercent(worst)}%` : 'AG ...'
 }
 
 export function statusTone(reading) {
