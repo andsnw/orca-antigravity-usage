@@ -8,10 +8,12 @@ import {
   statusTone
 } from './parse.mjs'
 
-// Manual mode: agy runs only when the person asks (chip click, panel refresh, command).
-// Same command as Orca's removed fetcher: print-mode /usage, JSON envelope, no auto-update.
+// Reads once at startup, then every AUTO_REFRESH_MS; a chip click, panel refresh or command
+// reads immediately. Same command as Orca's removed fetcher: print-mode /usage, JSON envelope,
+// no auto-update.
 const USAGE_ARGS = ['-p', '/usage', '--output-format', 'json', '--print-timeout', '20s']
 const RUN_TIMEOUT_MS = 30_000
+const AUTO_REFRESH_MS = 10 * 60_000
 const MAX_OUTPUT_BYTES = 512 * 1024
 const ITEM_ID = 'quota'
 const PANEL_ID = 'quota'
@@ -21,6 +23,7 @@ let inflight = null
 let lastReading = null
 let lastError = null
 let lastUpdatedAt = 0
+let autoTimer = null
 
 export default async function activate(orca, options = {}) {
   orcaRef = orca
@@ -54,8 +57,17 @@ export default async function activate(orca, options = {}) {
     }
   })
 
-  // No timer and no startup read: the first agy run is the person's first refresh.
   await updateStatusBar()
+
+  if (options.autoRefresh ?? true) {
+    void refresh()
+    autoTimer = setInterval(() => void refresh(), AUTO_REFRESH_MS)
+  }
+}
+
+export function deactivate() {
+  clearInterval(autoTimer)
+  autoTimer = null
 }
 
 async function readSettings() {

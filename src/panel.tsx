@@ -1,4 +1,4 @@
-// Components panel: one bar per quota window, refreshed only when the person asks.
+// Components panel: one bar per quota window; the worker refreshes every 10 minutes.
 import {
   atom,
   Badge,
@@ -132,7 +132,7 @@ export default function Panel() {
             {updated ? <Badge tone="success">Updated</Badge> : null}
           </Row>
           <Text muted size="xs">
-            Manual refresh · agy -p /usage
+            Auto-refresh every 10 min · agy -p /usage
           </Text>
         </Stack>
         <IconButton
@@ -168,7 +168,7 @@ export default function Panel() {
         <Stack gap="sm">
           <EmptyState
             title="No reading yet"
-            description="Manual mode: nothing runs in the background. Refresh once to read agy -p /usage."
+            description="The first read runs when Orca starts. Refresh to read agy -p /usage now."
             icon="gauge"
           />
           <Button icon="refresh" onPress={() => void load(true)}>
@@ -195,7 +195,7 @@ export default function Panel() {
             Updated <RelativeTime at={data.updatedAt} />
           </Text>
           <Text muted size="xs">
-            Manual refresh only
+            Refreshes every 10 min
           </Text>
         </Row>
       ) : null}

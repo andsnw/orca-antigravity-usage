@@ -48,7 +48,7 @@ test('manual mode: no agy run until the person refreshes', async () => {
   const worker = await import('../src/main.mjs')
 
   let opened = 0
-  await worker.default(orca, { openPanel: () => { opened += 1 } })
+  await worker.default(orca, { openPanel: () => { opened += 1 }, autoRefresh: false })
 
   const update = orca.calls.find((call) => call.method === 'statusBar.update')
   assert.ok(update, 'statusBar.update was not called')
@@ -73,4 +73,24 @@ test('manual mode: no agy run until the person refreshes', async () => {
   const details = await orca.handlers.get('antigravityUsage.details')()
   assert.match(details, /unavailable|failed/i)
   assert.equal(opened, 1)
+})
+
+test('auto mode: reads once on activate and keeps a refresh timer', async () => {
+  const orca = createStubOrca()
+  const worker = await import('../src/main.mjs?auto')
+  await worker.default(orca, { openPanel: () => {} })
+  try {
+    const deadline = Date.now() + 5000
+    while (
+      !orca.calls.some((call) => call.method === 'panels.post' && call.params.name === 'usage.changed') &&
+      Date.now() < deadline
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    const snapshot = await orca.panelHandlers.get('usage.snapshot')({})
+    assert.ok(snapshot.updatedAt > 0, 'startup read did not run')
+    assert.match(snapshot.error, /could not start agy|ENOENT/i)
+  } finally {
+    worker.deactivate()
+  }
 })
