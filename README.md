@@ -6,8 +6,9 @@ A status-bar quota meter for **Google Antigravity (`agy`)** inside [Orca](https:
 AG 62%          ← most constrained window, at a glance
 ```
 
-Click it for a one-line summary of every window. The **Antigravity Usage** panel (gauge icon in
-the right sidebar) draws a bar per window, with reset countdowns:
+Click it to open the **Antigravity Usage** panel (it also appears in the right sidebar with the
+gauge icon); a toast shows the same reading in one line. The panel draws a bar per window, with
+reset countdowns:
 
 ```
 AG 62%          ← most constrained window, at a glance
@@ -32,7 +33,8 @@ a user plugin, with the same command and parsing rules the built-in meter used.
 
 - Status-bar chip showing the **worst** (most constrained) quota window, `AG 62%`.
 - Tone changes at 80% (`warning`) and 95% (`danger`).
-- Click the chip for a one-line summary: every window's used percentage plus the update time.
+- Click the chip to open the panel in the right sidebar; the toast shows a one-line summary of
+  every window plus the update time.
 - **Antigravity Usage** panel: one progress bar per window (Gemini and Claude/GPT, 5-hour and
   weekly), used percentage, live reset countdown, a refresh button and the auto-refresh interval.
 - Command palette entries: **Antigravity: Refresh usage**, **Antigravity: Show quota details**.
@@ -144,8 +146,19 @@ The same applies here. In short:
 - This plugin runs `agy -p /usage` in the background on a timer.
 - Google's supported integration path is **ACP**, which does not expose this quota reading.
 - There are reports of account flagging from this kind of headless use.
-- There is no warranty. If that risk is unacceptable, use `agy /usage` interactively instead,
-  or skip this plugin.
+
+Google staff confirmed the read-only case directly on the AI Developers Forum: "even for
+read-only commands like `/usage` or `/credits`, wrapping `agy -p` inside a third-party
+application is not supported under consumer plans", and "At this time, there is no native ACP
+method or public API to expose consumer quota or credits" ([forum reply, 2026-11-23](https://discuss.ai.google.dev/t/tos-clarification-read-only-agy-p-usage-credits-from-acp-clients-or-native-quota-surface/203283)).
+The [FAQ](https://antigravity.google/docs/faq#can-i-use-antigravity-cli-headless-mode-in-third-party-coding-agents-or-automate-account-switching)
+and [terms](https://antigravity.google/terms) call third-party access a breach that may suspend
+the Antigravity and/or Gemini CLI account. Weigh that before enabling the timer; the only
+compliant programmatic source today is ACP, which still reports tokens, not plan quota
+([#1045](https://github.com/google-antigravity/antigravity-cli/issues/1045)).
+
+There is no warranty. If that risk is unacceptable, use `agy /usage` interactively instead, or
+skip this plugin.
 
 **Permissions.** The plugin uses Orca's `trusted-worker` execution profile: its worker is a
 separate Node.js process running as your user, so it can run programs and read files like any
@@ -209,9 +222,9 @@ MIT — see [LICENSE](LICENSE).
 ## 한국어 안내
 
 Orca 1.4.280에서 제거된 Antigravity(agy) 사용량 표시를 개인 플러그인으로 되살립니다.
-상태바에 `AG 62%` 칩을 표시하고, 클릭하면 4개 윈도우 사용률이 한 줄로 요약됩니다.
-오른쪽 사이드바의 **Antigravity Usage** 패널(게이지 아이콘)은 윈도우별 막대 그래프와
-리셋까지 남은 시간을 보여줍니다.
+상태바에 `AG 62%` 칩을 표시하고, 클릭하면 오른쪽 사이드바의 **Antigravity Usage** 패널이
+열리며 토스트에 4개 윈도우 사용률이 한 줄로 요약됩니다. 패널(게이지 아이콘)은 윈도우별
+막대 그래프와 리셋까지 남은 시간을 보여줍니다.
 
 ```sh
 orca plugin install fbqweasd/orca-antigravity-usage

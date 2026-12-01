@@ -14,6 +14,7 @@ const USAGE_ARGS = ['-p', '/usage', '--output-format', 'json', '--print-timeout'
 const RUN_TIMEOUT_MS = 30_000
 const MAX_OUTPUT_BYTES = 512 * 1024
 const ITEM_ID = 'quota'
+const PANEL_ID = 'quota'
 
 let orcaRef = null
 let timer = null
@@ -23,8 +24,9 @@ let lastError = null
 let lastUpdatedAt = 0
 let refreshMinutes = 15
 
-export default async function activate(orca) {
+export default async function activate(orca, options = {}) {
   orcaRef = orca
+  const openPanel = options.openPanel ?? openUsagePanel
 
   orca.commands.register('antigravityUsage.refresh', async () => {
     await refresh()
@@ -35,6 +37,7 @@ export default async function activate(orca) {
 
   orca.commands.register('antigravityUsage.details', async () => {
     if (lastUpdatedAt === 0) await refresh()
+    openPanel()
     const summary = describeSummary(lastReading, lastUpdatedAt)
     return lastReading && lastError
       ? `${summary} · last refresh failed: ${lastError}`
@@ -178,6 +181,33 @@ async function updateStatusBar() {
     await orcaRef.host.call('statusBar.update', { id: ITEM_ID, text, tone, tooltip })
   } catch (error) {
     orcaRef.log(`statusBar.update failed: ${messageOf(error)}${updated ? ` (${updated})` : ''}`)
+  }
+}
+
+/** Installed path ends in plugins/<publisher>.<id>/<contentHash>/src/main.mjs. */
+function installedPluginKey() {
+  for (const segment of import.meta.url.split('/')) {
+    if (/^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/.test(segment)) return segment
+  }
+  return 'local.antigravity-usage'
+}
+
+/**
+ * Orca has no host method that opens a panel, so ask the CLI; it shows the panel in the
+ * right sidebar without taking focus. Synchronous so the click's summary stays the toast.
+ */
+function openUsagePanel() {
+  const cli = process.env.ORCA_CLI_COMMAND || 'orca'
+  try {
+    const child = spawn(cli, ['plugin', 'open', installedPluginKey(), '--panel', PANEL_ID], {
+      windowsHide: true,
+      stdio: 'ignore',
+      detached: true
+    })
+    child.on('error', (error) => orcaRef.log(`plugin open failed: ${messageOf(error)}`))
+    child.unref()
+  } catch (error) {
+    orcaRef.log(`plugin open failed: ${messageOf(error)}`)
   }
 }
 

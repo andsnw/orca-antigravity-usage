@@ -44,7 +44,8 @@ test('activation reports an unstartable agy through the status bar', async (t) =
   const worker = await import('../src/main.mjs')
   t.after(() => worker.deactivate())
 
-  await worker.default(orca)
+  let opened = 0
+  await worker.default(orca, { openPanel: () => { opened += 1 } })
 
   const deadline = Date.now() + 5_000
   while (orca.calls.length === 0 && Date.now() < deadline) {
@@ -62,6 +63,7 @@ test('activation reports an unstartable agy through the status bar', async (t) =
 
   const details = await orca.handlers.get('antigravityUsage.details')()
   assert.match(details, /unavailable/i)
+  assert.equal(opened, 1)
 
   const refresh = await orca.handlers.get('antigravityUsage.refresh')()
   assert.match(refresh, /failed/i)
