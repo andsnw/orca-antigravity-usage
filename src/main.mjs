@@ -8,8 +8,8 @@ import {
   statusTone
 } from './parse.mjs'
 
-// Orca 1.4.280 removed the Antigravity quota meter because it ran exactly this command.
-// Kept identical to the removed fetcher: print-mode /usage, JSON envelope, no auto-update.
+// Manual mode: agy runs only when the person asks (chip click, panel refresh, command).
+// Same command as Orca's removed fetcher: print-mode /usage, JSON envelope, no auto-update.
 const USAGE_ARGS = ['-p', '/usage', '--output-format', 'json', '--print-timeout', '20s']
 const RUN_TIMEOUT_MS = 30_000
 const MAX_OUTPUT_BYTES = 512 * 1024
@@ -17,12 +17,10 @@ const ITEM_ID = 'quota'
 const PANEL_ID = 'quota'
 
 let orcaRef = null
-let timer = null
 let inflight = null
 let lastReading = null
 let lastError = null
 let lastUpdatedAt = 0
-let refreshMinutes = 15
 
 export default async function activate(orca, options = {}) {
   orcaRef = orca
@@ -36,7 +34,7 @@ export default async function activate(orca, options = {}) {
   })
 
   orca.commands.register('antigravityUsage.details', async () => {
-    if (lastUpdatedAt === 0) await refresh()
+    await refresh()
     openPanel()
     const summary = describeSummary(lastReading, lastUpdatedAt)
     return lastReading && lastError
@@ -52,50 +50,24 @@ export default async function activate(orca, options = {}) {
     return {
       reading: lastReading,
       updatedAt: lastUpdatedAt,
-      error: lastError,
-      refreshMinutes
+      error: lastError
     }
   })
 
-  // Settings: read once, then follow edits in Settings → Plugins.
-  const first = await readSettings()
-  restartTimer(first.refreshMinutes)
-  orca.settings.onDidChange(async () => {
-    const next = await readSettings()
-    restartTimer(next.refreshMinutes)
-    await refresh()
-  })
-
-  void refresh()
-}
-
-export function deactivate() {
-  if (timer !== null) {
-    clearInterval(timer)
-    timer = null
-  }
+  // No timer and no startup read: the first agy run is the person's first refresh.
+  await updateStatusBar()
 }
 
 async function readSettings() {
   const values = await orcaRef.settings.get()
   const path = typeof values.agyPath === 'string' ? values.agyPath.trim() : ''
-  const raw = Number(values.refreshMinutes)
-  const minutes = Number.isFinite(raw) ? Math.min(240, Math.max(5, Math.round(raw))) : 15
-  return { agyPath: path || 'agy', refreshMinutes: minutes }
-}
-
-function restartTimer(minutes) {
-  refreshMinutes = minutes
-  clearInterval(timer)
-  timer = setInterval(() => {
-    void refresh()
-  }, minutes * 60_000)
+  return path || 'agy'
 }
 
 async function refresh() {
   if (inflight) return inflight
   const run = (async () => {
-    const { agyPath } = await readSettings()
+    const agyPath = await readSettings()
     const result = await runAgy(agyPath)
     if (result.ok) {
       lastReading = result.reading
@@ -105,6 +77,15 @@ async function refresh() {
     }
     lastUpdatedAt = Date.now()
     await updateStatusBar()
+    try {
+      await orcaRef.panels.post('usage.changed', {
+        reading: lastReading,
+        updatedAt: lastUpdatedAt,
+        error: lastError
+      })
+    } catch (error) {
+      orcaRef.log(`panels.post failed: ${messageOf(error)}`)
+    }
   })()
   inflight = run
   try {
@@ -170,12 +151,14 @@ function runAgy(agyPath) {
 
 async function updateStatusBar() {
   const text = lastReading ? statusText(lastReading) : 'AG —'
-  const tone = lastReading ? statusTone(lastReading) : 'warning'
+  const tone = lastReading ? statusTone(lastReading) : lastError ? 'warning' : 'neutral'
   const updated = lastUpdatedAt ? new Date(lastUpdatedAt).toLocaleTimeString() : ''
   const tooltip = clampTooltip(
     lastReading
-      ? `${describeSummary(lastReading, lastUpdatedAt)}${lastError ? ` · last refresh failed: ${lastError}` : ''} · open the Antigravity Usage panel for the four bars`
-      : `Antigravity usage: ${lastError ?? 'not read yet'}`
+      ? `${describeSummary(lastReading, lastUpdatedAt)}${lastError ? ` · last refresh failed: ${lastError}` : ''} · click to refresh, or open the Antigravity Usage panel`
+      : lastError
+        ? `Antigravity usage: ${lastError} · click to retry`
+        : 'Antigravity usage: not read yet · click to refresh'
   )
   try {
     await orcaRef.host.call('statusBar.update', { id: ITEM_ID, text, tone, tooltip })

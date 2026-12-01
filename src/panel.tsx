@@ -1,7 +1,8 @@
-// Components panel: one bar per quota window, the same four agy reports in `-p /usage`.
+// Components panel: one bar per quota window, refreshed only when the person asks.
 import {
   atom,
   Badge,
+  Button,
   Callout,
   Card,
   EmptyState,
@@ -32,23 +33,23 @@ type Snapshot = {
   reading: { buckets: Bucket[]; description?: string | null } | null
   updatedAt: number
   error: string | null
-  refreshMinutes: number
 }
 
-const EMPTY: Snapshot = { reading: null, updatedAt: 0, error: null, refreshMinutes: 15 }
+const EMPTY: Snapshot = { reading: null, updatedAt: 0, error: null }
 const snapshot = atom<Snapshot>(EMPTY)
 const busy = atom(false)
-let askedForRefresh = false
+const showUpdated = atom(false)
+let updatedTimer: number | undefined
 
 async function load(refresh = false): Promise<void> {
   set(busy, true)
   try {
     const next = (await plugin.request('usage.snapshot', { refresh })) as Snapshot
     set(snapshot, next)
-    // The worker activates in parallel with the first render; ask it once more if it had nothing yet.
-    if (!askedForRefresh && !refresh && next.updatedAt === 0 && next.error === null) {
-      askedForRefresh = true
-      void load(true)
+    if (refresh && !next.error) {
+      set(showUpdated, true)
+      clearTimeout(updatedTimer)
+      updatedTimer = setTimeout(() => set(showUpdated, false), 3000)
     }
   } catch (error) {
     set(snapshot, {
@@ -60,13 +61,17 @@ async function load(refresh = false): Promise<void> {
   }
 }
 
-/** Runs once before the first render; polling only reads the worker's cache. */
+/** Load the cached snapshot once and follow refreshes the worker announces. */
 export function setup(ctx: PanelContext): void {
   void load()
-  const timer = setInterval(() => {
-    void load()
-  }, 60_000)
-  ctx.subscriptions.push({ dispose: () => clearInterval(timer) })
+  ctx.subscriptions.push(
+    plugin.on('usage.changed', (payload) => {
+      set(snapshot, payload as Snapshot)
+      set(showUpdated, true)
+      clearTimeout(updatedTimer)
+      updatedTimer = setTimeout(() => set(showUpdated, false), 3000)
+    })
+  )
 }
 
 function toneFor(usedPercent: number): 'neutral' | 'success' | 'warning' | 'danger' {
@@ -114,13 +119,22 @@ function BucketRow({ bucket }: { bucket: Bucket }) {
 export default function Panel() {
   const data = read(snapshot)
   const loading = read(busy)
+  const updated = read(showUpdated)
   const groups = groupsOf(data.reading?.buckets ?? [])
   const hasReading = data.updatedAt > 0 && groups.length > 0
 
   return (
     <Stack gap="md">
       <Row justify="between" align="center" gap="sm">
-        <Heading level={2}>Antigravity quota</Heading>
+        <Stack gap="xs">
+          <Row gap="xs" align="center">
+            <Heading level={2}>Antigravity quota</Heading>
+            {updated ? <Badge tone="success">Updated</Badge> : null}
+          </Row>
+          <Text muted size="xs">
+            Manual refresh · agy -p /usage
+          </Text>
+        </Stack>
         <IconButton
           icon="refresh"
           label="Refresh usage"
@@ -130,10 +144,15 @@ export default function Panel() {
         />
       </Row>
 
-      {!data.updatedAt && !data.error && loading ? (
-        <Row justify="center">
-          <Spinner label="Reading quota" />
-        </Row>
+      {loading ? (
+        <Callout tone="accent" icon="refresh" title="Refreshing quota">
+          <Row gap="sm" align="center">
+            <Spinner label="Running agy -p /usage" />
+            <Text size="xs" muted>
+              Running agy -p /usage…
+            </Text>
+          </Row>
+        </Callout>
       ) : null}
 
       {data.error ? (
@@ -145,13 +164,23 @@ export default function Panel() {
         </Callout>
       ) : null}
 
+      {!hasReading && !loading && !data.error ? (
+        <Stack gap="sm">
+          <EmptyState
+            title="No reading yet"
+            description="Manual mode: nothing runs in the background. Refresh once to read agy -p /usage."
+            icon="gauge"
+          />
+          <Button icon="refresh" onPress={() => void load(true)}>
+            Refresh now
+          </Button>
+        </Stack>
+      ) : null}
+
       {hasReading
         ? groups.map((group) => (
-            <Card key={group.name}>
+            <Card key={group.name} title={group.name}>
               <Stack gap="md">
-                <Text muted size="xs" weight="semibold">
-                  {group.name.toUpperCase()}
-                </Text>
                 {group.buckets.map((bucket) => (
                   <BucketRow key={bucket.id} bucket={bucket} />
                 ))}
@@ -160,21 +189,13 @@ export default function Panel() {
           ))
         : null}
 
-      {data.updatedAt > 0 && !hasReading ? (
-        <EmptyState
-          title="No quota windows reported"
-          description="agy answered without any enabled limit; sign in or update agy if that is unexpected."
-          icon="gauge"
-        />
-      ) : null}
-
       {data.updatedAt > 0 ? (
         <Row justify="between" align="center" gap="sm">
           <Text muted size="xs">
             Updated <RelativeTime at={data.updatedAt} />
           </Text>
           <Text muted size="xs">
-            Auto-refresh every {data.refreshMinutes} min
+            Manual refresh only
           </Text>
         </Row>
       ) : null}
